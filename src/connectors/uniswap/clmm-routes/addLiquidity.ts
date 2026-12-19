@@ -63,28 +63,20 @@ export async function addLiquidity(
 
   const slippageTolerance = new Percent(Math.floor(slippagePct * 100), 10000);
 
-  const baseTokenSymbol = token0.symbol === 'WETH' ? token0.symbol : token1.symbol;
-  const isBaseToken0 = token0.symbol === baseTokenSymbol;
-
+  // token0 is base and token1 is quote, as pool-info, open-position and position-info
+  // name them for this pool. The old heuristic treated token1 as base for every pair
+  // whose token0 was not WETH, so a base amount landed on the quote side (#777).
   let token0Amount = CurrencyAmount.fromRawAmount(token0, 0);
   let token1Amount = CurrencyAmount.fromRawAmount(token1, 0);
 
   if (baseTokenAmount !== undefined) {
-    const baseAmountRaw = toRawAmount(baseTokenAmount, isBaseToken0 ? token0.decimals : token1.decimals);
-    if (isBaseToken0) {
-      token0Amount = CurrencyAmount.fromRawAmount(token0, JSBI.BigInt(baseAmountRaw));
-    } else {
-      token1Amount = CurrencyAmount.fromRawAmount(token1, JSBI.BigInt(baseAmountRaw));
-    }
+    const baseAmountRaw = toRawAmount(baseTokenAmount, token0.decimals);
+    token0Amount = CurrencyAmount.fromRawAmount(token0, JSBI.BigInt(baseAmountRaw));
   }
 
   if (quoteTokenAmount !== undefined) {
-    const quoteAmountRaw = toRawAmount(quoteTokenAmount, isBaseToken0 ? token1.decimals : token0.decimals);
-    if (isBaseToken0) {
-      token1Amount = CurrencyAmount.fromRawAmount(token1, JSBI.BigInt(quoteAmountRaw));
-    } else {
-      token0Amount = CurrencyAmount.fromRawAmount(token0, JSBI.BigInt(quoteAmountRaw));
-    }
+    const quoteAmountRaw = toRawAmount(quoteTokenAmount, token1.decimals);
+    token1Amount = CurrencyAmount.fromRawAmount(token1, JSBI.BigInt(quoteAmountRaw));
   }
 
   const newPosition = Position.fromAmounts({
@@ -164,11 +156,8 @@ export async function addLiquidity(
     return { signature: outcome.signature, status: TransactionStatus.PENDING };
   }
 
-  const actualToken0Amount = formatTokenAmount(newPosition.mintAmounts.amount0.toString(), token0.decimals);
-  const actualToken1Amount = formatTokenAmount(newPosition.mintAmounts.amount1.toString(), token1.decimals);
-
-  const actualBaseAmount = isBaseToken0 ? actualToken0Amount : actualToken1Amount;
-  const actualQuoteAmount = isBaseToken0 ? actualToken1Amount : actualToken0Amount;
+  const actualBaseAmount = formatTokenAmount(newPosition.mintAmounts.amount0.toString(), token0.decimals);
+  const actualQuoteAmount = formatTokenAmount(newPosition.mintAmounts.amount1.toString(), token1.decimals);
 
   return {
     signature: outcome.signature,

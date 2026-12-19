@@ -112,6 +112,12 @@ export async function executeClmmSwap(
   let outcome: EthereumTransactionOutcome;
 
   try {
+    // PancakeSwap's V3 SwapRouter takes a deadline in the swap struct (Uniswap's
+    // SwapRouter02 does not). Every branch needs it, including exactOutputSingle:
+    // omitting it leaves the struct field undefined and ethers rejects the call with
+    // "invalid BigNumber value" before anything is sent (#777).
+    const deadline = Math.floor(Date.now() / 1000) + 300;
+
     if (isHardwareWallet) {
       // Hardware wallet flow
       logger.info(`Hardware wallet detected for ${walletAddress}. Building swap transaction for Ledger signing.`);
@@ -137,6 +143,7 @@ export async function executeClmmSwap(
           tokenOut: swapParams.tokenOut,
           fee: swapParams.fee,
           recipient: swapParams.recipient,
+          deadline,
           amountIn: swapParams.amountIn,
           amountOutMinimum: swapParams.amountOutMinimum,
           sqrtPriceLimitX96: swapParams.sqrtPriceLimitX96,
@@ -157,6 +164,7 @@ export async function executeClmmSwap(
           tokenOut: swapParams.tokenOut,
           fee: swapParams.fee,
           recipient: swapParams.recipient,
+          deadline,
           amountOut: swapParams.amountOut,
           amountInMaximum: swapParams.amountInMaximum,
           sqrtPriceLimitX96: swapParams.sqrtPriceLimitX96,
@@ -217,7 +225,7 @@ export async function executeClmmSwap(
           tokenOut: swapParams.tokenOut,
           fee: swapParams.fee,
           recipient: swapParams.recipient,
-          deadline: Date.now() + 300,
+          deadline,
           amountIn: swapParams.amountIn,
           amountOutMinimum: swapParams.amountOutMinimum,
           sqrtPriceLimitX96: swapParams.sqrtPriceLimitX96,
@@ -238,6 +246,7 @@ export async function executeClmmSwap(
           tokenOut: swapParams.tokenOut,
           fee: swapParams.fee,
           recipient: swapParams.recipient,
+          deadline,
           amountOut: swapParams.amountOut,
           amountInMaximum: swapParams.amountInMaximum,
           sqrtPriceLimitX96: swapParams.sqrtPriceLimitX96,
